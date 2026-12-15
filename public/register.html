@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ลงทะเบียนนักศึกษา</title>
+    <link rel="stylesheet" href="style.css">
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+
+<body>
+    <div>
+        <h3>ลงทะเบียนนักศึกษา</h3>
+    </div>
+    <div>
+        <div id="alreadyRegisteredBox" style="display:none; text-align:center; padding:8px 0;">
+            <p style="font-size:1.1rem; font-weight:600; color:#15803d;">✅ คุณลงทะเบียนเรียบร้อยแล้ว</p>
+            <div id="registeredDetails" style="margin:14px 0; padding:12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; font-size:0.95rem; line-height:1.7;"></div>
+            <a href="/dashboard.html" style="display:inline-block; margin-top:8px; padding:12px 24px; background:#0284c7; color:#fff; border-radius:10px; text-decoration:none; font-weight:600;">📊 ไปหน้า Dashboard คะแนน</a>
+        </div>
+
+        <form id="registerForm">
+            <label for="std_id">รหัสนักศึกษา</label>
+            <input type="text" id="std_id" placeholder="เช่น 660001" required>
+
+            <label for="fullname">ชื่อ-นามสกุล</label>
+            <input type="text" id="fullname" placeholder="เช่น สมชาย ใจดี" required>
+
+            <label for="class">ระดับชั้น / ห้อง</label>
+            <select name="class" id="class" required>
+                <option value="">-- เลือกระดับชั้น --</option>
+                <option value="1_1">ปวช 1</option>
+                <option value="2_1">ปวช 2</option>
+                <option value="3_1">ปวช 3</option>
+                <option value="s1_1">ปวส 1</option>
+                <option value="s2_1">ปวส 2</option>
+            </select>
+
+            <label for="department">สาขาวิชา (ไม่บังคับ)</label>
+            <input type="text" id="department" placeholder="เช่น เทคโนโลยีสารสนเทศ">
+
+            <button type="submit" id="submitBtn">บันทึกข้อมูล</button>
+        </form>
+        <p id="statusMsg"></p>
+    </div>
+
+    <script>
+        let lineUserId = '';
+
+        function showAlreadyRegistered(student) {
+            document.getElementById('registerForm').style.display = 'none';
+            const box = document.getElementById('alreadyRegisteredBox');
+            const details = document.getElementById('registeredDetails');
+            details.innerHTML = '';
+
+            const lines = [
+                `ชื่อ: ${student.fullname}`,
+                `รหัสนักศึกษา: ${student.studentCode}`,
+                `ระดับชั้น: ${student.level}`,
+                `คะแนนสะสมปัจจุบัน: ${student.totalScore} คะแนน`
+            ];
+            lines.forEach(text => {
+                const p = document.createElement('p');
+                p.textContent = text;
+                details.appendChild(p);
+            });
+            box.style.display = 'block';
+        }
+
+        async function initLiff() {
+            const statusMsg = document.getElementById('statusMsg');
+            try {
+                const configRes = await fetch('/api/config');
+                const config = await configRes.json();
+
+                if (config.systemEnabled === false) {
+                    document.getElementById('registerForm').style.display = 'none';
+                    statusMsg.textContent = '🔴 ขณะนี้ระบบปิดรับลงทะเบียนชั่วคราวโดยอาจารย์ผู้สอนครับ';
+                    statusMsg.style.color = '#dc2626';
+                    return;
+                }
+
+                if (!config.liffId) {
+                    statusMsg.textContent = '⚠️ ระบบยังไม่ได้ตั้งค่า LIFF_ID';
+                    statusMsg.style.color = 'red';
+                    return;
+                }
+
+                await liff.init({ liffId: config.liffId });
+
+                if (!liff.isLoggedIn()) {
+                    liff.login();
+                    return;
+                }
+
+                const profile = await liff.getProfile();
+                lineUserId = profile.userId;
+
+                const checkRes = await fetch('/api/student/check?lineUserId=' + encodeURIComponent(lineUserId));
+                const checkData = await checkRes.json();
+                if (checkData.status === 'success' && checkData.registered && checkData.student) {
+                    showAlreadyRegistered(checkData.student);
+                }
+            } catch (error) {
+                statusMsg.textContent = 'เชื่อมต่อ LINE ไม่สำเร็จ: ' + error.message;
+                statusMsg.style.color = 'red';
+            }
+        }
+
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtn');
+            const statusMsg = document.getElementById('statusMsg');
+
+            if (!lineUserId) {
+                statusMsg.textContent = '⚠️ กรุณาเปิดหน้านี้ผ่านแอป LINE เท่านั้น';
+                statusMsg.style.color = 'red';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'กำลังบันทึก...';
+            statusMsg.textContent = '';
+
+            const selectEl = document.getElementById('class');
+            const selectedText = selectEl.options[selectEl.selectedIndex].text;
+            const deptInput = document.getElementById('department').value.trim();
+
+            const payload = {
+                studentCode: document.getElementById('std_id').value.trim(),
+                fullname: document.getElementById('fullname').value.trim(),
+                level: selectedText,
+                classroom: selectEl.value,
+                department: deptInput || '-',
+                lineUserId: lineUserId
+            };
+
+            try {
+                const response = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    statusMsg.textContent = '✅ ' + result.message;
+                    statusMsg.style.color = 'green';
+                    setTimeout(() => {
+                        if (liff.isInClient()) liff.closeWindow();
+                    }, 2000);
+                } else {
+                    statusMsg.textContent = '⚠️ ' + result.message;
+                    statusMsg.style.color = 'red';
+                    btn.disabled = false;
+                    btn.textContent = 'บันทึกข้อมูล';
+                }
+            } catch (err) {
+                statusMsg.textContent = '❌ เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์';
+                statusMsg.style.color = 'red';
+                btn.disabled = false;
+                btn.textContent = 'บันทึกข้อมูล';
+            }
+        });
+
+        initLiff();
+    </script>
+</body>
+
+</html>

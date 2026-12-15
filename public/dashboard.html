@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Dashboard - เช็กคะแนนและข้อมูลนักศึกษา</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Prompt', sans-serif; }
+        body { background: #f1f5f9; color: #1e293b; padding-bottom: 48px; }
+
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: white;
+            padding: 24px 20px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        header h1 { font-size: 1.5rem; font-weight: 600; }
+        header p { font-size: 0.9rem; color: #94a3b8; margin-top: 4px; }
+
+        .container { max-width: 1000px; margin: 0 auto; padding: 16px; }
+
+        /* Stats Overview */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .stat-box {
+            background: white;
+            border-radius: 12px;
+            padding: 14px 12px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        }
+        .stat-box .val { font-size: 1.4rem; font-weight: 700; color: #0f172a; display: block; }
+        .stat-box .lbl { font-size: 0.8rem; color: #64748b; }
+
+        /* Action / Export Toolbar */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .toolbar-info { font-size: 0.82rem; color: #64748b; }
+        .toolbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .btn-tool {
+            border: none;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+        .btn-tool:hover { opacity: 0.9; }
+        .btn-tool:active { transform: scale(0.98); }
+        .btn-refresh { background: #e2e8f0; color: #1e293b; }
+        .btn-export-score { background: #16a34a; color: white; }
+        .btn-export-attend { background: #0284c7; color: white; }
+
+        /* Tabs */
+        .category-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 18px;
+        }
+        .tab-btn {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 0.9rem;
+            color: #475569;
+            transition: all 0.2s;
+        }
+        .tab-btn.active {
+            border-color: #06c755;
+            background: #f0fdf4;
+            color: #15803d;
+            font-weight: 600;
+        }
+        .tab-btn span { display: block; font-size: 1.3rem; margin-bottom: 3px; }
+
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .filter-bar input, .filter-bar select {
+            padding: 10px 14px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            background: white;
+            outline: none;
+        }
+        .filter-bar input { flex: 1; min-width: 200px; }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 14px;
+        }
+        .student-card {
+            background: white;
+            border-radius: 14px;
+            padding: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .student-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+            border-color: #06c755;
+        }
+        .card-info { min-width: 0; }
+        .card-info h3 {
+            font-size: 1.02rem;
+            color: #0f172a;
+            margin-bottom: 2px;
+            word-break: break-word;
+        }
+        .card-info p { font-size: 0.85rem; color: #64748b; }
+        .badge-class {
+            display: inline-block;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 6px;
+            margin-top: 6px;
+            font-weight: 500;
+        }
+        .card-score {
+            flex-shrink: 0;
+            text-align: right;
+            background: #f0fdf4;
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid #bbf7d0;
+        }
+        .card-score .num { font-size: 1.3rem; font-weight: 700; color: #16a34a; display: block; line-height: 1.1; }
+        .card-score .lbl { font-size: 0.75rem; color: #15803d; }
+
+        /* Score History List */
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .history-item {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .history-meta h4 { font-size: 0.95rem; color: #0f172a; }
+        .history-meta p { font-size: 0.82rem; color: #64748b; margin-top: 2px; }
+        .history-pts {
+            font-weight: 700;
+            font-size: 1.05rem;
+            padding: 4px 10px;
+            border-radius: 8px;
+            white-space: nowrap;
+        }
+        .history-pts.pos { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
+        .history-pts.neg { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+        .register-box {
+            background: white;
+            padding: 30px 20px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .btn-green {
+            display: inline-block;
+            margin-top: 16px;
+            background: #06c755;
+            color: white;
+            text-decoration: none;
+            padding: 12px 28px;
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.6);
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-box {
+            background: white;
+            width: 100%;
+            max-width: 440px;
+            max-height: 85vh;
+            overflow-y: auto;
+            border-radius: 18px;
+            padding: 24px;
+            text-align: center;
+            animation: popIn 0.2s ease;
+        }
+        @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-stat {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 18px 0;
+        }
+        .stat-item { background: #f8fafc; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; }
+        .stat-item strong { font-size: 1.4rem; color: #0284c7; display: block; }
+        .modal-history {
+            text-align: left;
+            margin: 12px 0 18px;
+            max-height: 220px;
+            overflow-y: auto;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 10px;
+        }
+        .modal-history-title { font-size: 0.88rem; font-weight: 600; color: #475569; margin-bottom: 8px; }
+        .modal-history-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 6px 0;
+            border-bottom: 1px dashed #e2e8f0;
+            font-size: 0.82rem;
+        }
+        .close-btn {
+            width: 100%;
+            padding: 10px;
+            background: #e2e8f0;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        @media (max-width: 640px) {
+            .category-tabs { grid-template-columns: repeat(2, 1fr); }
+            .stats-bar { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎓 Classroom Dashboard</h1>
+    <p>ระบบติดตามคะแนน การเข้าเรียน และข้อมูลนักศึกษา</p>
+</header>
+
+<div class="container">
+    <div id="systemClosedBanner" style="display:none; background:#fef2f2; border:1.5px solid #fecaca; color:#b91c1c; padding:12px 16px; border-radius:12px; margin-bottom:14px; font-weight:500; text-align:center;">
+        🔴 ขณะนี้ระบบบอทปิดให้บริการชั่วคราวโดยอาจารย์ผู้สอน (อาจารย์สามารถพิมพ์ <code>!เปิดระบบ</code> ในแชท LINE เพื่อเปิดใช้งาน)
+    </div>
+    <div class="stats-bar">
+        <div class="stat-box">
+            <span class="val" id="statStudents">-</span>
+            <span class="lbl">นักศึกษาทั้งหมด</span>
+        </div>
+        <div class="stat-box">
+            <span class="val" id="statScoreSum" style="color:#16a34a;">-</span>
+            <span class="lbl">คะแนนรวมทั้งชั้น</span>
+        </div>
+        <div class="stat-box">
+            <span class="val" id="statAttendance" style="color:#0284c7;">-</span>
+            <span class="lbl">เช็กชื่อสะสม (ครั้ง)</span>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="toolbar-info" id="lastUpdatedText">กำลังเชื่อมต่อข้อมูล...</div>
+        <div class="toolbar-actions">
+            <button class="btn-tool btn-refresh" onclick="handleRefresh()">🔄 รีเฟรชข้อมูล</button>
+            <button class="btn-tool btn-export-score" onclick="exportCsv('/api/export/students.csv', 'students-scores.csv')">📥 Export คะแนน (Excel)</button>
+            <button class="btn-tool btn-export-attend" onclick="exportCsv('/api/export/attendance.csv', 'attendance-records.csv')">📥 Export เช็กชื่อ (Excel)</button>
+        </div>
+    </div>
+
+    <div class="category-tabs">
+        <div class="tab-btn active" onclick="switchTab('scores', this)">
+            <span>🏆</span>เช็กคะแนน
+        </div>
+        <div class="tab-btn" onclick="switchTab('attendance', this)">
+            <span>📅</span>สถิติเข้าเรียน
+        </div>
+        <div class="tab-btn" onclick="switchTab('history', this)">
+            <span>📜</span>ประวัติคะแนน
+        </div>
+        <div class="tab-btn" onclick="switchTab('register', this)">
+            <span>📝</span>ลงทะเบียน
+        </div>
+    </div>
+
+    <div id="tab-scores" class="section active">
+        <div class="filter-bar">
+            <input type="text" id="searchInput" placeholder="🔍 ค้นหาชื่อ หรือ รหัสนักศึกษา..." oninput="renderCards()">
+            <select id="classFilter" onchange="renderCards()">
+                <option value="ALL">ทุกชั้นปี / ทุกห้อง</option>
+            </select>
+        </div>
+        <div id="scoreCardGrid" class="card-grid">
+            <p style="text-align:center; grid-column: 1/-1; color:#64748b;">กำลังโหลดข้อมูลคะแนน...</p>
+        </div>
+    </div>
+
+    <div id="tab-attendance" class="section">
+        <div id="attendanceCardGrid" class="card-grid"></div>
+    </div>
+
+    <div id="tab-history" class="section">
+        <div class="filter-bar">
+            <input type="text" id="historySearchInput" placeholder="🔍 ค้นหาชื่อ รหัสนักศึกษา หรือเหตุผล..." oninput="renderHistory()">
+        </div>
+        <div id="historyList" class="history-list">
+            <p style="text-align:center; color:#64748b;">กำลังโหลดประวัติคะแนน...</p>
+        </div>
+    </div>
+
+    <div id="tab-register" class="section">
+        <div class="register-box">
+            <h2>📝 ลงทะเบียนนักศึกษาใหม่</h2>
+            <p style="color:#64748b; margin-top:8px;">สำหรับนักศึกษาที่ยังไม่มีชื่อในระบบ กรุณากดปุ่มด้านล่างเพื่อผูกบัญชี LINE กับรหัสนักศึกษา</p>
+            <a href="/register.html" class="btn-green">ไปที่หน้าลงทะเบียน</a>
+        </div>
+    </div>
+</div>
+
+<div id="detailModal" class="modal-overlay" onclick="closeModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <h2 id="mName" style="font-size:1.25rem;">ชื่อ-นามสกุล</h2>
+        <p id="mCode" style="color:#64748b; font-size:0.9rem; margin-top:4px;">รหัสนักศึกษา</p>
+        <span id="mClass" class="badge-class" style="margin-top:8px;">ชั้นปี</span>
+
+        <div class="modal-stat">
+            <div class="stat-item">
+                <strong id="mScore" style="color:#16a34a;">0</strong>
+                <span style="font-size:0.8rem; color:#475569;">คะแนนสะสม</span>
+            </div>
+            <div class="stat-item">
+                <strong id="mAttend">0</strong>
+                <span style="font-size:0.8rem; color:#475569;">เข้าเรียน (ครั้ง)</span>
+            </div>
+        </div>
+
+        <div class="modal-history">
+            <div class="modal-history-title">📜 ประวัติคะแนนล่าสุด</div>
+            <div id="mHistoryList"></div>
+        </div>
+
+        <button class="close-btn" onclick="document.getElementById('detailModal').classList.remove('open')">ปิดหน้าต่าง</button>
+    </div>
+</div>
+
+<script>
+    let allStudents = [];
+    let allHistory = [];
+    let adminPinEnabled = false;
+    let cachedPin = '';
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function switchTab(tabName, el) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        el.classList.add('active');
+        document.getElementById('tab-' + tabName).classList.add('active');
+    }
+
+    async function loadConfig() {
+        try {
+            const res = await fetch('/api/config');
+            const cfg = await res.json();
+            adminPinEnabled = Boolean(cfg.adminPinEnabled);
+        } catch (err) {
+            console.warn('Config check failed:', err);
+        }
+    }
+
+    async function loadDashboardData() {
+        try {
+            const res = await fetch('/api/dashboard');
+            const data = await res.json();
+            if (data.status === 'success') {
+                document.getElementById('systemClosedBanner').style.display =
+                    data.systemEnabled === false ? 'block' : 'none';
+                allStudents = (data.students || []).sort((a, b) => b.totalScore - a.totalScore);
+                allHistory = data.scoreHistory || [];
+
+                document.getElementById('statStudents').textContent = data.stats?.totalStudents ?? allStudents.length;
+                document.getElementById('statScoreSum').textContent = data.stats?.totalScoreSum ?? 0;
+                document.getElementById('statAttendance').textContent = data.stats?.totalAttendance ?? 0;
+                document.getElementById('lastUpdatedText').textContent =
+                    'อัปเดตล่าสุด: ' + new Date().toLocaleTimeString('th-TH');
+
+                populateClassFilter();
+                renderCards();
+                renderAttendanceCards();
+                renderHistory();
+            }
+        } catch (err) {
+            document.getElementById('scoreCardGrid').innerHTML =
+                '<p style="color:red; text-align:center; grid-column:1/-1;">โหลดข้อมูลไม่สำเร็จ กรุณากดรีเฟรช</p>';
+        }
+    }
+
+    function populateClassFilter() {
+        const select = document.getElementById('classFilter');
+        const currentValue = select.value;
+        select.innerHTML = '<option value="ALL">ทุกชั้นปี / ทุกห้อง</option>';
+
+        const levels = [...new Set(allStudents.map(s => s.level).filter(l => l && l !== '-'))];
+        levels.forEach(lvl => {
+            const opt = document.createElement('option');
+            opt.value = lvl;
+            opt.textContent = lvl;
+            select.appendChild(opt);
+        });
+        if ([...select.options].some(o => o.value === currentValue)) {
+            select.value = currentValue;
+        }
+    }
+
+    function renderCards() {
+        const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
+        const selectedClass = document.getElementById('classFilter').value;
+        const grid = document.getElementById('scoreCardGrid');
+
+        const filtered = allStudents.filter(s => {
+            const matchText = s.fullname.toLowerCase().includes(keyword) || s.studentCode.toLowerCase().includes(keyword);
+            const matchClass = selectedClass === 'ALL' || s.level === selectedClass;
+            return matchText && matchClass;
+        });
+
+        if (filtered.length === 0) {
+            grid.innerHTML = '<p style="text-align:center; grid-column:1/-1; color:#64748b;">ไม่พบข้อมูลนักศึกษา</p>';
+            return;
+        }
+
+        grid.innerHTML = filtered.map((s, index) => `
+            <div class="student-card" data-code="${escapeHtml(s.studentCode)}">
+                <div class="card-info">
+                    <h3>${index === 0 ? '👑 ' : ''}${escapeHtml(s.fullname)}</h3>
+                    <p>รหัส: ${escapeHtml(s.studentCode)}</p>
+                    <span class="badge-class">${escapeHtml(s.level)}</span>
+                </div>
+                <div class="card-score">
+                    <span class="num">${Number(s.totalScore) || 0}</span>
+                    <span class="lbl">คะแนน</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderAttendanceCards() {
+        const grid = document.getElementById('attendanceCardGrid');
+        const sortedByAttend = [...allStudents].sort((a, b) => b.attendanceDays - a.attendanceDays);
+
+        if (sortedByAttend.length === 0) {
+            grid.innerHTML = '<p style="text-align:center; grid-column:1/-1; color:#64748b;">ยังไม่มีข้อมูลการเข้าเรียน</p>';
+            return;
+        }
+
+        grid.innerHTML = sortedByAttend.map(s => `
+            <div class="student-card" data-code="${escapeHtml(s.studentCode)}">
+                <div class="card-info">
+                    <h3>${escapeHtml(s.fullname)}</h3>
+                    <p>รหัส: ${escapeHtml(s.studentCode)}</p>
+                    <span class="badge-class">${escapeHtml(s.level)}</span>
+                </div>
+                <div class="card-score" style="background:#e0f2fe; border-color:#bae6fd;">
+                    <span class="num" style="color:#0284c7;">${Number(s.attendanceDays) || 0}</span>
+                    <span class="lbl" style="color:#0369a1;">ครั้ง</span>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderHistory() {
+        const list = document.getElementById('historyList');
+        const keyword = document.getElementById('historySearchInput').value.toLowerCase().trim();
+
+        const filtered = allHistory.filter(h =>
+            h.fullname.toLowerCase().includes(keyword) ||
+            h.studentCode.toLowerCase().includes(keyword) ||
+            h.reason.toLowerCase().includes(keyword)
+        ).slice(0, 150);
+
+        if (filtered.length === 0) {
+            list.innerHTML = '<p style="text-align:center; color:#64748b;">ยังไม่มีประวัติคะแนน</p>';
+            return;
+        }
+
+        list.innerHTML = filtered.map(h => {
+            const pts = Number(h.points) || 0;
+            const cls = pts >= 0 ? 'pos' : 'neg';
+            const sign = pts > 0 ? `+${pts}` : `${pts}`;
+            return `
+                <div class="history-item">
+                    <div class="history-meta">
+                        <h4>${escapeHtml(h.fullname)} (${escapeHtml(h.studentCode)})</h4>
+                        <p>${escapeHtml(h.reason || h.type)} • ${escapeHtml(h.timestamp)}</p>
+                    </div>
+                    <span class="history-pts ${cls}">${sign}</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function openDetailModal(studentCode) {
+        const student = allStudents.find(s => s.studentCode === studentCode);
+        if (!student) return;
+
+        document.getElementById('mName').textContent = student.fullname;
+        document.getElementById('mCode').textContent = 'รหัสนักศึกษา: ' + student.studentCode;
+        document.getElementById('mClass').textContent = student.level;
+        document.getElementById('mScore').textContent = student.totalScore;
+        document.getElementById('mAttend').textContent = student.attendanceDays;
+
+        const studentHistory = allHistory.filter(h => h.studentCode === student.studentCode).slice(0, 15);
+        const historyContainer = document.getElementById('mHistoryList');
+        if (studentHistory.length === 0) {
+            historyContainer.innerHTML = '<p style="color:#94a3b8; font-size:0.82rem;">ยังไม่มีประวัติการเปลี่ยนแปลงคะแนน</p>';
+        } else {
+            historyContainer.innerHTML = studentHistory.map(h => {
+                const pts = Number(h.points) || 0;
+                const sign = pts > 0 ? `+${pts}` : `${pts}`;
+                const color = pts >= 0 ? '#16a34a' : '#dc2626';
+                return `
+                    <div class="modal-history-row">
+                        <span>${escapeHtml(h.reason || h.type)}<br><small style="color:#94a3b8;">${escapeHtml(h.timestamp)}</small></span>
+                        <strong style="color:${color}; white-space:nowrap;">${sign}</strong>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('detailModal').classList.add('open');
+    }
+
+    function closeModal(e) {
+        if (e.target.id === 'detailModal') {
+            document.getElementById('detailModal').classList.remove('open');
+        }
+    }
+
+    function getAdminPinIfRequired() {
+        if (!adminPinEnabled) return '';
+        if (!cachedPin) {
+            const entered = window.prompt('กรุณากรอกรหัสผ่านอาจารย์ (ADMIN_PIN):');
+            if (entered === null) return null;
+            cachedPin = entered.trim();
+        }
+        return cachedPin;
+    }
+
+    async function handleRefresh() {
+        const pin = getAdminPinIfRequired();
+        if (pin === null) return;
+
+        const btn = document.querySelector('.btn-refresh');
+        btn.disabled = true;
+        btn.textContent = 'กำลังรีเฟรช...';
+        try {
+            const res = await fetch('/api/refresh', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...(pin ? { 'x-admin-pin': pin } : {})
+                }
+            });
+            if (res.status === 401) {
+                cachedPin = '';
+                alert('รหัสผ่านอาจารย์ไม่ถูกต้อง');
+                return;
+            }
+            await loadDashboardData();
+        } catch (err) {
+            alert('รีเฟรชข้อมูลไม่สำเร็จ');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = '🔄 รีเฟรชข้อมูล';
+        }
+    }
+
+    async function exportCsv(url, filename) {
+        const pin = getAdminPinIfRequired();
+        if (pin === null) return;
+
+        try {
+            const res = await fetch(url, {
+                headers: pin ? { 'x-admin-pin': pin } : {}
+            });
+            if (res.status === 401) {
+                cachedPin = '';
+                alert('รหัสผ่านอาจารย์ไม่ถูกต้อง');
+                return;
+            }
+            if (!res.ok) throw new Error('Export failed');
+            const blob = await res.blob();
+            const downloadUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(downloadUrl);
+        } catch (err) {
+            alert('Export ไฟล์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+        }
+    }
+
+    // Event delegation for student cards (prevents XSS in inline onclick)
+    document.getElementById('scoreCardGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('.student-card');
+        if (card && card.dataset.code) openDetailModal(card.dataset.code);
+    });
+    document.getElementById('attendanceCardGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('.student-card');
+        if (card && card.dataset.code) openDetailModal(card.dataset.code);
+    });
+
+    loadConfig().then(loadDashboardData);
+</script>
+</body>
+</html>
